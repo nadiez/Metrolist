@@ -5951,4 +5951,20 @@
     <string name="device_music_empty">No music files found on this phone</string>
     <!-- Translators: Button that scans the phone again for new music files. -->
     <string name="device_music_rescan">Scan for new music</string>
+    <!-- Translators: Title of the dialog offering a newer build of this Metrolist fork. -->
+    <string name="fork_update_available_title">New Metrolist build available</string>
+    <!-- Translators: Explains what happens when the user installs a newer build of this fork. -->
+    <string name="fork_update_available_message">Install downloads it and opens the Android installer. Your music, library and settings stay as they are.</string>
+    <!-- Translators: Shown when the installed build of this fork is already the newest. -->
+    <string name="fork_update_up_to_date">You have the newest build</string>
+    <!-- Translators: Shown while the newer build of this fork downloads. -->
+    <string name="fork_update_downloading">Downloading the update</string>
+    <!-- Translators: Shown when downloading the newer build of this fork failed. -->
+    <string name="fork_update_download_failed">Could not download the update. Check your connection and try again.</string>
+    <!-- Translators: Asks the user to let Metrolist install apps before the update can be installed. -->
+    <string name="fork_update_allow_install">Android needs your permission for Metrolist to install updates. Tap Allow, turn it on, then come back.</string>
+    <!-- Translators: Button that opens the Android setting that lets Metrolist install apps. -->
+    <string name="fork_update_allow">Allow</string>
+    <!-- Translators: Button that closes the update dialog without installing. -->
+    <string name="fork_update_later">Later</string>
 </resources>

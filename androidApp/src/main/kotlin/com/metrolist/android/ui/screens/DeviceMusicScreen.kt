@@ -57,6 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.fork.ForkUpdater
 import com.metrolist.android.localmusic.DeviceMusic
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.utils.startActivitySafely
@@ -72,6 +73,7 @@ import com.metrolist.shared.generated.resources.device_music_permission_title
 import com.metrolist.shared.generated.resources.device_music_rescan
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.updates_check
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -153,6 +155,15 @@ fun DeviceMusicScreen(onBackClick: () -> Unit = {}) {
                     }
                 },
                 actions = {
+                    if (remember(context) { ForkUpdater.isEnabled(context) }) {
+                        IconButton(
+                            onClick = ForkUpdater::requestCheck,
+                            modifier = Modifier.tvFocusHighlight(CircleShape),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(MetrolistIcons.Outlined.Update, contentDescription = stringResource(Res.string.updates_check))
+                        }
+                    }
                     if (hasPermission) {
                         IconButton(
                             onClick = ::rescan,
