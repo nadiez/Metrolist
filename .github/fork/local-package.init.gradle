@@ -1,0 +1,7 @@
+// Fork builds get their own package name, so they install next to the official Metrolist
+// instead of clashing with its signature.
+allprojects {
+    plugins.withId('com.android.application') {
+        android.defaultConfig.applicationIdSuffix = '.local'
+    }
+}
