@@ -166,16 +166,28 @@ jobs:
           set -uo pipefail
           log="$RUNNER_TEMP/build.log"
           [[ -f "$log" ]] || exit 0
+          # Annotations are readable through the Checks API, even where Actions logs are not.
+          pattern='^e: |error:|Error:|\* What went wrong|> Task .* FAILED|Exception'
+          grep -E '^e: ' "$log" | head -n 10 | while IFS= read -r line; do
+            line="${line//'%'/'%25'}"
+            echo "::error title=Kotlin::$line"
+          done
+          body="$(grep -nE "$pattern" "$log" | head -n 80; echo '-----'; tail -n 60 "$log")"
+          body="${body//'%'/'%25'}"
+          body="${body//$'\r'/'%0D'}"
+          body="${body//$'\n'/'%0A'}"
+          echo "::error title=Build log::${body:0:60000}"
           mkdir -p "$RUNNER_TEMP/logs"
           cd "$RUNNER_TEMP/logs"
           git init -q
           git checkout -q -b ci-logs
-          grep -nE '^(e:|w: .*error|FAILURE|\* What went wrong)|error:|Error:|> Task .* FAILED' "$log" | head -n 400 > errors.txt || true
+          grep -nE "$pattern" "$log" | head -n 400 > errors.txt || true
           tail -n 400 "$log" > tail.txt
           echo "${{ steps.replay.outputs.tag }} run ${{ github.run_id }}" > run.txt
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Build log for run ${{ github.run_id }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs ||
+            echo "::warning::Could not push the ci-logs branch."
 
       - name: Publish release
         if: steps.existing.outputs.skip != 'true'
