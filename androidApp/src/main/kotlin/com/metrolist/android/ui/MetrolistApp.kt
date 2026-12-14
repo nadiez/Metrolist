@@ -172,6 +172,7 @@ import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.fork.ForkUpdatePrompt
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.localmusic.DeviceMusic
@@ -682,6 +683,8 @@ fun MetrolistApp(
         }
 
         SupportPrompt()
+
+        ForkUpdatePrompt()
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(

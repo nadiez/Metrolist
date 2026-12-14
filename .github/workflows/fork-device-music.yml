@@ -146,6 +146,15 @@ jobs:
             echo "KEY_ALIAS=devicemusic"
           } >> "$GITHUB_ENV"
 
+      # The app compares this tag with the fork's latest release to offer in-app updates.
+      - name: Embed release info
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.replay.outputs.tag }}
+        run: |
+          printf '{"repo":"%s","tag":"%s"}\n' "$GITHUB_REPOSITORY" "$TAG" > androidApp/src/main/assets/fork_release.json
+          cat androidApp/src/main/assets/fork_release.json
+
       - name: Build APK
         if: steps.existing.outputs.skip != 'true'
         run: |
