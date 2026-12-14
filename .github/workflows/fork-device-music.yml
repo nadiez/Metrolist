@@ -1,0 +1,207 @@
+# Fork-only build: upstream Metrolist plus this fork's own commits (device music, disc icon).
+#
+# Every run fetches the newest MetrolistGroup/Metrolist main, replays this fork's commits on top
+# inside the runner, builds a signed FOSS release APK and publishes it as a GitHub Release.
+# Nothing is pushed back, so upstream workflow changes never need a push this token cannot make.
+name: Device Music APK
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Daily at 04:17 in Dar es Salaam (01:17 UTC).
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if this upstream and fork pair already has a release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: device-music-apk
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: https://github.com/MetrolistGroup/Metrolist.git
+  APK_NAME: Metrolist-device-music.apk
+
+jobs:
+  build:
+    if: github.repository != 'MetrolistGroup/Metrolist'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # Upstream workflows run on paid Blacksmith runners and would sit queued forever in this fork.
+      - name: Turn off upstream workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELF: .github/workflows/fork-device-music.yml
+        run: |
+          gh workflow list --all --json id,path,state \
+            --jq '.[] | select(.state == "active") | "\(.id) \(.path)"' |
+            while read -r id path; do
+              if [[ "$path" != "$SELF" ]]; then
+                gh workflow disable "$id" || true
+              fi
+            done
+
+      - name: Replay fork commits onto upstream
+        id: replay
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM"
+          git fetch --no-tags upstream main
+          fork_head=$(git rev-parse HEAD)
+          upstream_head=$(git rev-parse upstream/main)
+          mapfile -t ours < <(git rev-list --reverse --no-merges upstream/main..HEAD)
+          echo "Fork commits: ${#ours[@]}"
+          git checkout -q -B device-music-build upstream/main
+          if (( ${#ours[@]} > 0 )) && ! git cherry-pick --allow-empty --keep-redundant-commits "${ours[@]}"; then
+            git status --short
+            git cherry-pick --abort || true
+            echo "::error::Upstream changed code that this fork also changes. Rebase the fork onto upstream main and push again."
+            exit 1
+          fi
+          version=$(sed -n 's/^appVersion=//p' gradle.properties)
+          tag="local-${version}-${upstream_head:0:7}-${fork_head:0:7}"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "upstream=$upstream_head"
+            echo "fork=$fork_head"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already released
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.replay.outputs.tag }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          if [[ "$FORCE" != "true" ]] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out submodules
+        if: steps.existing.outputs.skip != 'true'
+        run: git submodule update --init --recursive
+
+      - name: Prepare CI Gradle
+        if: steps.existing.outputs.skip != 'true'
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-scope: fork-device-music-foss
+          persist-configuration-cache: 'false'
+
+      - name: Set up Android SDK
+        if: steps.existing.outputs.skip != 'true'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          accept-android-sdk-licenses: false
+          packages: ''
+
+      # The signing key lives only in repository secrets. Every build must use the same key,
+      # or Android refuses to install a newer APK over the previous one.
+      - name: Prepare signing key
+        if: steps.existing.outputs.skip != 'true'
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FORK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/fork-signing.keystore"
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+            echo "temporary=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::FORK_KEYSTORE_BASE64 and FORK_KEYSTORE_PASSWORD are not set. This APK uses a one-off key, so the next build will not install over it."
+            KEYSTORE_PASSWORD=$(openssl rand -hex 24)
+            keytool -genkeypair -storetype PKCS12 -keystore "$keystore" -alias devicemusic -keyalg RSA -keysize 4096 \
+              -validity 36500 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=Metrolist fork one-off"
+            echo "temporary=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          {
+            echo "KEYSTORE_PATH=$keystore"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KEY_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KEY_ALIAS=devicemusic"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          ./gradlew :androidApp:assembleFossRelease --no-daemon --no-configuration-cache \
+            --init-script .github/fork/local-package.init.gradle \
+            -x :androidApp:lintVitalFossRelease \
+            "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+          apk=$(find androidApp/build/outputs/apk/foss/release -name '*.apk' | head -n 1)
+          test -n "$apk"
+          mkdir -p dist
+          cp "$apk" "dist/$APK_NAME"
+          ls -la dist
+
+      # Lets someone without Actions access read the compiler errors: they land on the ci-logs branch.
+      - name: Publish failure log
+        if: failure() && steps.existing.outputs.skip != 'true'
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/build.log"
+          [[ -f "$log" ]] || exit 0
+          mkdir -p "$RUNNER_TEMP/logs"
+          cd "$RUNNER_TEMP/logs"
+          git init -q
+          git checkout -q -b ci-logs
+          grep -nE '^(e:|w: .*error|FAILURE|\* What went wrong)|error:|Error:|> Task .* FAILED' "$log" | head -n 400 > errors.txt || true
+          tail -n 400 "$log" > tail.txt
+          echo "${{ steps.replay.outputs.tag }} run ${{ github.run_id }}" > run.txt
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Build log for run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
+
+      - name: Publish release
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.replay.outputs.tag }}
+          VERSION: ${{ steps.replay.outputs.version }}
+          UPSTREAM_SHA: ${{ steps.replay.outputs.upstream }}
+          FORK_SHA: ${{ steps.replay.outputs.fork }}
+          TEMPORARY_KEY: ${{ steps.signing.outputs.temporary }}
+        run: |
+          set -euo pipefail
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Metrolist $VERSION with device music, built from upstream MetrolistGroup/Metrolist@${UPSTREAM_SHA:0:7} and this fork at ${FORK_SHA:0:7}.
+
+          Installs as its own app (com.metrolist.music.local) next to the official Metrolist. Newer builds of this fork install over it and keep your data.
+          EOF
+          if [[ "$TEMPORARY_KEY" == "true" ]]; then
+            printf '\n%s\n' "This build is signed with a one-off key because the fork's signing secrets are not set. The next build will not install over it." >> "$RUNNER_TEMP/notes.md"
+          fi
+          gh release create "$TAG" "dist/$APK_NAME" \
+            --target "$FORK_SHA" \
+            --title "Metrolist $VERSION + device music (${UPSTREAM_SHA:0:7})" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest
+          # Keep the five newest fork releases.
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            grep '^local-' | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
