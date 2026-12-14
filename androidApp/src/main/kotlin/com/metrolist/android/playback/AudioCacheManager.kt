@@ -24,6 +24,7 @@ import coil3.decode.BlackholeDecoder
 import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import com.metrolist.android.localmusic.DeviceMusic
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
@@ -345,6 +346,7 @@ class AudioCacheManager(
         readSpanProbe: Boolean = false,
     ): PlaybackResource? =
         withContext(Dispatchers.IO) {
+            if (DeviceMusic.isDeviceSong(song.id)) return@withContext DeviceMusic.playbackResource(context, song)
             val songId = song.id
             val entry = database.dao().cachedAudio(songId) ?: return@withContext null
             val fileSize = audioSize(entry.filePath, readSpanProbe = readSpanProbe)

@@ -5935,4 +5935,20 @@
     <string name="diagnostics_unavailable" translatable="false">unavailable</string>
     <string name="diagnostics_android" translatable="false">Android</string>
     <string name="linux_audio_legacy_fallback">Metrolist uses PipeWire for audio on Linux. PipeWire is unavailable, so playback is using the legacy audio output. PulseAudio users can keep listening or switch to PipeWire.</string>
+    <!-- Translators: Library collection title for music files stored on the phone itself. -->
+    <string name="device_music">Device music</string>
+    <!-- Translators: Library collection subtitle for music files stored on the phone itself. -->
+    <string name="device_music_subtitle">Music files on this phone</string>
+    <!-- Translators: Heading shown when Metrolist may not read the phone's audio files yet. -->
+    <string name="device_music_permission_title">Allow access to your music</string>
+    <!-- Translators: Explanation shown when Metrolist may not read the phone's audio files yet. -->
+    <string name="device_music_permission_description">Metrolist needs permission to read the audio files on this phone so you can play them, even with no internet connection.</string>
+    <!-- Translators: Button that asks Android for permission to read the phone's audio files. -->
+    <string name="device_music_grant_permission">Allow access</string>
+    <!-- Translators: Button that opens Android app settings after the music permission was denied. -->
+    <string name="device_music_open_settings">Open app settings</string>
+    <!-- Translators: Message shown when no music files were found on the phone. -->
+    <string name="device_music_empty">No music files found on this phone</string>
+    <!-- Translators: Button that scans the phone again for new music files. -->
+    <string name="device_music_rescan">Scan for new music</string>
 </resources>
