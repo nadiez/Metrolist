@@ -174,6 +174,7 @@ import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
+import com.metrolist.android.localmusic.DeviceMusic
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -205,6 +206,7 @@ import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
 import com.metrolist.android.ui.screens.BrowseScreen
+import com.metrolist.android.ui.screens.DeviceMusicScreen
 import com.metrolist.android.ui.screens.DownloadsScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeScreen
@@ -2844,13 +2846,17 @@ fun getEntryProvider(
         }
 
         entry<Screen.AutoPlaylist>(metadata = navTabMetadata) { autoPlaylist ->
-            AutoPlaylistScreen(
-                type = autoPlaylist.type,
-                onBackClick = { navigator.goBack() },
-                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
-                onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
-            )
+            if (autoPlaylist.type == DeviceMusic.COLLECTION_TYPE) {
+                DeviceMusicScreen(onBackClick = { navigator.goBack() })
+            } else {
+                AutoPlaylistScreen(
+                    type = autoPlaylist.type,
+                    onBackClick = { navigator.goBack() },
+                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                    onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                    onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+                )
+            }
         }
 
         entry<Screen.About>(metadata = navTabMetadata) {

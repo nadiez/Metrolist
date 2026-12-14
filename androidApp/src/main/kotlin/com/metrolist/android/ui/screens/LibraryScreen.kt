@@ -87,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.localmusic.DeviceMusic
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
@@ -114,6 +115,8 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_question
+import com.metrolist.shared.generated.resources.device_music
+import com.metrolist.shared.generated.resources.device_music_subtitle
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.hide_from_library
 import com.metrolist.shared.generated.resources.import_playlist
@@ -304,7 +307,14 @@ fun LibraryScreen(
     val topPadding = tabContentTopPadding()
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(Res.string.more_options)
-    val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
+    val autoPlaylists =
+        libraryAutoPlaylists(hasNewUploads) +
+            LibraryAutoPlaylist(
+                DeviceMusic.COLLECTION_TYPE,
+                stringResource(Res.string.device_music),
+                stringResource(Res.string.device_music_subtitle),
+                MetrolistIcons.Outlined.PhoneAndroid,
+            )
 
     fun share(
         url: String,
@@ -393,6 +403,10 @@ fun LibraryScreen(
                         .mostPlayedSongs(0L, limit = 100)
                         .first()
                         .map { it.toSongItem() }
+                }
+
+                DeviceMusic.COLLECTION_TYPE -> {
+                    DeviceMusic.load(context)
                 }
 
                 "uploaded" -> {

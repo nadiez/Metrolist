@@ -57,6 +57,11 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Device music: reads the phone's own audio files for offline playback. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <!-- Required by the user-initiated updater in direct-distribution builds. -->
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
