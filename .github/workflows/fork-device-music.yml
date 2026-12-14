@@ -217,5 +217,6 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest
           # Keep the five newest fork releases.
-          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
-            grep '^local-' | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("local-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
