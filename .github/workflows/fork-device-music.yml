@@ -29,6 +29,8 @@ concurrency:
 env:
   UPSTREAM: https://github.com/MetrolistGroup/Metrolist.git
   APK_NAME: Metrolist-device-music.apk
+  # gh prefers a remote named upstream; keep every gh call on this fork.
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   build:
